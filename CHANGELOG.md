@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add output-only `smpte_fields` for 48, 50 and 60 fps non-drop-frame timecodes. The two frames in each pair use the same frame number, separated from the seconds by a colon for the first or a dot for the second. Input detection stays unchanged. (#10)
+
+  在 48、50 和 60 fps 非丢帧时码下新增 `smpte_fields` 输出格式。每两帧共用一个帧号，首帧用冒号分隔，次帧用点号分隔。输入格式识别保持不变。
+
 - Support for timecodes whose hours field exceeds 99 hours. Colon-separated formats (SMPTE, SRT, FFMPEG, DLP) now accept an unbounded hours field (still zero-padded to at least 2 digits), so non-strict timecodes such as `100:00:00:00` are parsed correctly. This lifts the previous -99–99 hour range limit; single-digit unpadded hours (`1:00:00:00`) remain invalid
 
   支持小时字段超过 99 小时的时码。冒号分隔格式（SMPTE、SRT、FFMPEG、DLP）现在接受无上限的小时字段（仍需补零至至少两位），因此 `100:00:00:00` 等非严格模式时码可被正确解析。此前 -99–99 小时的范围限制已被取消；未补零的单位数小时（`1:00:00:00`）仍视为无效

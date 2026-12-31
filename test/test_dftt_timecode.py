@@ -290,6 +290,36 @@ def test_timecode_output(
     assert tc.timecode_output("ffmpeg") == output_ffmpeg
 
 
+@pytest.mark.parametrize("fps", [48, 50, 60])
+def test_paired_frame_output(fps):
+    first = TC("00:01:00:02", fps=fps)
+    second = TC("00:01:00:03", fps=fps)
+    assert first.timecode_output("smpte_fields") == "00:01:00:01"
+    assert second.timecode_output("smpte_fields") == "00:01:00.01"
+    assert second.timecode_output("smpte_fields", output_part=4) == "01"
+    assert second.timecode_output("smpte") == "00:01:00:03"
+
+
+def test_paired_frame_second_boundary():
+    before = TC("59f", fps=60)
+    after = TC("60f", fps=60)
+    assert before.timecode_output("smpte_fields") == "00:00:00.29"
+    assert after.timecode_output("smpte_fields") == "00:00:01:00"
+
+
+def test_paired_frame_output_preserves_sign_and_long_hours():
+    tc = TC("-100:01:00:03", fps=50, strict=False)
+    assert tc.timecode_output("smpte_fields") == "-100:01:00.01"
+
+
+def test_paired_frame_output_is_opt_in():
+    from dftt_timecode.error import DFTTTimecodeValueError
+
+    assert TC("00:01:00.01", fps=60).type == "ffmpeg"
+    with pytest.raises(DFTTTimecodeValueError):
+        TC("1f", fps=24).timecode_output("smpte_fields")
+
+
 @pytest.mark.parametrize(
     argnames="timecode_value, timecode_type, fps, drop_frame, strict,output_type,output_str,part_1,part_2,part_3,part_4",
     argvalues=[
