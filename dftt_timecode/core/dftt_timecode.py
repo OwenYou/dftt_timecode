@@ -668,7 +668,14 @@ class DfttTimecode:
         """
         return self._convert_to_output_time()
 
-    def _convert_to_output_smpte(self, output_part=0) -> str:
+    def _convert_to_output_smpte_fields(self, output_part=0) -> str:
+        if self.__fps not in (48, 50, 60) or self.__drop_frame:
+            raise DFTTTimecodeValueError(
+                "smpte_fields requires non-drop-frame timecode at 48, 50 or 60 fps"
+            )
+        return self._convert_to_output_smpte(output_part, paired=True)
+
+    def _convert_to_output_smpte(self, output_part=0, *, paired=False) -> str:
         minus_flag = False
         frame_index = round(self.__precise_time * self.__fps)  # 从内部时间戳计算得帧计数
         if frame_index < 0:  # 负值时，打上flag，并翻转负号
@@ -706,6 +713,11 @@ class DfttTimecode:
             _nominal_framecount, self.__nominal_fps
         )
 
+        separator = ";" if self.__drop_frame else ":"
+        if paired:
+            output_ff, field = divmod(output_ff, 2)
+            separator = "." if field else ":"
+
         output_ff_format = "02d" if self.__fps < 100 else "03d"
         output_minus_flag = "" if not minus_flag else "-"
         output_strs = (
@@ -722,8 +734,6 @@ class DfttTimecode:
         # 输出完整时码字符串
         if output_part == 0:
             main_part = ":".join(output_strs[:3])
-            # 丢帧时码的帧号前应为分号
-            separator = ";" if self.__drop_frame else ":"
             output_str = f"{main_part}{separator}{output_strs[3]}"
             return output_str
 
@@ -826,12 +836,18 @@ class DfttTimecode:
         output_time = round(float(self.__precise_time), 5)
         return output_time
 
-    def timecode_output(self, dest_type: TimecodeType = "auto", output_part: int = 0) -> str:
+    def timecode_output(
+        self, dest_type: TimecodeType | Literal["smpte_fields"] = "auto", output_part: int = 0
+    ) -> str:
         """Convert timecode to specified format and return as string.
 
         Args:
             dest_type: Target timecode format. Use 'auto' to output in current format.
-                Available formats: 'smpte', 'srt', 'dlp', 'ffmpeg', 'fcpx', 'frame', 'time'.
+                Available formats: 'smpte', 'srt', 'dlp', 'ffmpeg', 'fcpx', 'frame', 'time'
+                and 'smpte_fields'.
+                For non-drop-frame timecode at 48, 50 or 60 fps, 'smpte_fields'
+                numbers pairs of frames. A colon marks the first frame of each
+                pair and a dot marks the second. This is an output-only format.
                 Defaults to 'auto'.
             output_part: For multi-part formats (SMPTE, SRT, DLP, FFMPEG), specify which
                 part to return. 0 returns the complete timecode string, 1-4 return individual
@@ -841,7 +857,7 @@ class DfttTimecode:
             str: The formatted timecode string
 
         Raises:
-            AttributeError: If dest_type is not a valid timecode format
+            DFTTTimecodeValueError: If 'smpte_fields' is requested at an unsupported rate.
 
         Examples:
             >>> tc = DfttTimecode('01:00:00:00', fps=24)
@@ -853,6 +869,8 @@ class DfttTimecode:
             '86400'
             >>> tc.timecode_output('smpte', output_part=1)  # Get hours only
             '01'
+            >>> DfttTimecode('00:01:00:03', fps=60).timecode_output('smpte_fields')
+            '00:01:00.01'
 
         Note:
             - For 'auto', outputs in the current timecode type
